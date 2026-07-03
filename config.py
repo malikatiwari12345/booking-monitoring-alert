@@ -17,3 +17,7 @@ SMTP_PORT = int(os.getenv("SMTP_PORT"))
 EMAIL_USER = os.getenv("EMAIL_USER")
 EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
 EMAIL_TO = os.getenv("EMAIL_TO")    
+
+RETRY_COUNT = 3
+REQUEST_TIMEOUT = 60
+SERVER_NAME = os.getenv("HOSTNAME", "Booking-Server")

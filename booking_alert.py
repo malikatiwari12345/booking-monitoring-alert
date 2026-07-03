@@ -1,5 +1,6 @@
 import logging
 import requests
+import time
 
 from bs4 import BeautifulSoup
 
@@ -7,7 +8,7 @@ from config import *
 from utils import send_email
 
 logging.basicConfig(
-    filename="booking.log",
+    filename="logs/booking.log",
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s"
 )
@@ -16,11 +17,30 @@ logging.basicConfig(
 # ====================================
 
 url = URL
+response = None
 
-response = requests.get(url, timeout=60, verify=False)
+for attempt in range(RETRY_COUNT):
+    try:
+        response = requests.get(
+    url,
+    timeout=REQUEST_TIMEOUT,
+    verify=False
+)
+
+    except requests.exceptions.RequestException as e:
+        print(f"Attempt {attempt+1} Failed: {e}")
+        logging.error(f"Attempt {attempt+1} Failed: {e}")
+
+        if attempt < RETRY_COUNT - 1:
+            print("Retrying in 5 seconds...")
+            time.sleep(5)
+        else:
+            print(f"❌ All {RETRY_COUNT} attempts failed.")
+            exit()
 
 if response.status_code != 200:
-    print("Website Down")
+    print(f"❌ Website Down - Status Code: {response.status_code}")
+    logging.error(f"Website Down - Status Code: {response.status_code}")
     exit()
 
 # ====================================
@@ -93,10 +113,12 @@ for row in rows:
     f"ALERT -> Hour={hour} Failed={failed}"
     )
 
-        subject = f"Booking Alert | Failed Booking = {failed}"
+        subject = f"🚨 Booking Alert | Failed={failed} | Server={SERVER_NAME}"
 
         body = f"""
-Booking Failure Alert
+🚨 Booking Failure Alert
+
+Server Name : {SERVER_NAME}
 
 Hour : {hour}
 
@@ -104,7 +126,11 @@ Successful Booking : {success}
 
 Failed Booking : {failed}
 
-Please check Booking Dashboard.
+Threshold : {FAILED_THRESHOLD}
+
+Status : ACTION REQUIRED
+
+Please check Booking Dashboard immediately.
 """
 
         send_email(subject, body)
