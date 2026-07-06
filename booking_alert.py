@@ -49,7 +49,14 @@ if response.status_code != 200:
 
 soup = BeautifulSoup(response.text, "lxml")
 
-table = soup.find_all("table")[0]
+tables = soup.find_all("table")
+
+if not tables:
+    print("❌ No table found.")
+    logging.error("No table found in HTML.")
+    exit()
+
+table = tables[0]
 
 rows = table.find_all("tr")
 
@@ -80,18 +87,18 @@ for row in rows:
 
     if not values[0].isdigit():
         continue
-
     try:
-
-        hour = values[0]
+        hour = int(values[0])
 
         success = int(values[1])
 
         failed = int(float(values[2]))
 
     except (ValueError, IndexError):
-
-        continue
+     continue
+     
+    if hour < 0 or hour > 23:
+      continue
 
     print("\n" + "-" * 35)
 

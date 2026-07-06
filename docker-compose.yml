@@ -1,0 +1,5 @@
+services:
+  booking-alert:
+    build: .
+    container_name: booking-alert
+    restart: unless-stopped
