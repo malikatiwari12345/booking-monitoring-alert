@@ -8,7 +8,7 @@ load_dotenv()
 URL = "https://stats.yatra.com/cgi-bin/stats/nimble2/mybooking_air_newsite_nimble_dom.pl?tenantId=ALL"
 
 # Booking Alert Threshold
-FAILED_THRESHOLD = int(os.getenv("FAILED_THRESHOLD"))
+FAILED_THRESHOLD = int(os.getenv("FAILED_THRESHOLD", "3"))
 BOOKING_DROP_THRESHOLD = int(os.getenv("BOOKING_DROP_THRESHOLD"))
 
 # Email Configuration
