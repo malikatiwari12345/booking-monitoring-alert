@@ -9,6 +9,7 @@ URL = "https://stats.yatra.com/cgi-bin/stats/nimble2/mybooking_air_newsite_nimbl
 
 # Booking Alert Threshold
 FAILED_THRESHOLD = int(os.getenv("FAILED_THRESHOLD"))
+BOOKING_DROP_THRESHOLD = int(os.getenv("BOOKING_DROP_THRESHOLD"))
 
 # Email Configuration
 SMTP_SERVER = os.getenv("SMTP_SERVER")

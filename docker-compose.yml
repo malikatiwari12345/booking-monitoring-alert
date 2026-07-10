@@ -2,4 +2,15 @@ services:
   booking-alert:
     build: .
     container_name: booking-alert
+
+    env_file:
+      - .env
+
+    network_mode: host
+
+    volumes:
+      - ./logs:/app/logs
+      - ./reports:/app/reports
+      - ./data:/app/data
+
     restart: unless-stopped

@@ -1,11 +1,21 @@
-import logging
+import logging 
 import requests
 import time
+import os
 
 from bs4 import BeautifulSoup
 
+os.makedirs("logs", exist_ok=True)
+
 from config import *
-from utils import send_email
+from utils import (
+    send_email,
+    save_today_data,
+    load_yesterday_data,
+    save_csv_report
+)
+today_data = {}
+yesterday_data = load_yesterday_data()
 
 logging.basicConfig(
     filename="logs/booking.log",
@@ -56,13 +66,19 @@ if not tables:
     logging.error("No table found in HTML.")
     exit()
 
-table = tables[0]
+table = soup.find_all("table")[0]
 
 rows = table.find_all("tr")
 
+today_data = {}
+
+report_data = []
+
+yesterday_data = load_yesterday_data()
 
 print("=" * 70)
 print("Booking Monitoring")
+
 logging.info("Booking Monitoring Started")
 print("=" * 70)
 
@@ -73,7 +89,6 @@ print("=" * 70)
 for row in rows:
 
     cols = row.find_all(["td", "th"])
-
     values = [col.get_text(strip=True) for col in cols]
 
     if not values:
@@ -87,69 +102,80 @@ for row in rows:
 
     if not values[0].isdigit():
         continue
+
     try:
         hour = int(values[0])
-
         success = int(values[1])
-
         failed = int(float(values[2]))
-
     except (ValueError, IndexError):
-     continue
-     
+        continue
+
     if hour < 0 or hour > 23:
-      continue
+        continue
 
     print("\n" + "-" * 35)
-
     print("Hour    :", hour)
-
     print("Success :", success)
-
     print("Failed  :", failed)
 
-    logging.info(
-    f"Hour={hour} Success={success} Failed={failed}"
-    )
+    today_data[hour] = success
 
-    if failed >= FAILED_THRESHOLD:
+# Compare with yesterday
 
-        print("❌ Booking Failure High")
+    if hour in yesterday_data:
+        yesterday_success = yesterday_data[hour]
+        difference = yesterday_success - success
+    else:
+        yesterday_success = "N/A"
+        difference = "N/A"
 
-        logging.warning(
-    f"ALERT -> Hour={hour} Failed={failed}"
-    )
+    print("Yesterday :", yesterday_success)
+    print("Today     :", success)
+    print("Difference:", difference)
 
-        subject = f"🚨 Booking Alert | Failed={failed} | Server={SERVER_NAME}"
+    status = "Alert" if failed >= FAILED_THRESHOLD else "Healthy"
 
-        body = f"""
-🚨 Booking Failure Alert
+    report_data.append([
+        hour,
+        yesterday_success,
+        success,
+        difference,
+        failed,
+        status
+    ])
+
+if difference != "N/A" and difference >= BOOKING_DROP_THRESHOLD:
+    
+    print("📉 Booking Drop Detected")
+    
+    subject = f"📉 Booking Drop Alert | Hour {hour}"
+
+    body = f"""
+📉 Booking Drop Alert
 
 Server Name : {SERVER_NAME}
 
 Hour : {hour}
 
-Successful Booking : {success}
+Yesterday Success : {yesterday_success}
 
-Failed Booking : {failed}
+Today Success : {success}
 
-Threshold : {FAILED_THRESHOLD}
+Booking Dropped By : {difference}
 
-Status : ACTION REQUIRED
+Threshold : {BOOKING_DROP_THRESHOLD}
 
-Please check Booking Dashboard immediately.
+Please check Booking Dashboard.
 """
 
+try:
         send_email(subject, body)
+        print("📧 Booking Drop Email Sent")
 
-        print("📧 Alert Email Sent")
-
-    else:
-
-        print("✅ Booking is Healthy")
-
-        logging.info(
-    f"Healthy -> Hour={hour}"
-)
+except Exception as e:
+        print("❌ Booking Drop Email Error:", e)
+        
+save_today_data(today_data)
+save_csv_report(report_data)
 
 print("\nFinished Successfully")
