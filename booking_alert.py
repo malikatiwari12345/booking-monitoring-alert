@@ -145,9 +145,9 @@ for row in rows:
     ])
 
 if difference != "N/A" and difference >= BOOKING_DROP_THRESHOLD:
-    
+
     print("📉 Booking Drop Detected")
-    
+
     subject = f"📉 Booking Drop Alert | Hour {hour}"
 
     body = f"""
@@ -168,13 +168,13 @@ Threshold : {BOOKING_DROP_THRESHOLD}
 Please check Booking Dashboard.
 """
 
-try:
+    try:
         send_email(subject, body)
         print("📧 Booking Drop Email Sent")
 
-except Exception as e:
+    except Exception as e:
         print("❌ Booking Drop Email Error:", e)
-        
+
 save_today_data(today_data)
 save_csv_report(report_data)
 
