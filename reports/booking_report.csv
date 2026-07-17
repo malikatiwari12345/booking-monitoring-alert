@@ -10,4 +10,5 @@ Hour,Yesterday,Today,Difference,Failed,Status
 8,77,77,0,0,Healthy
 9,102,102,0,1,High Failure
 10,138,138,0,1,High Failure
-11,196,221,-25,4,High Failure
+11,221,221,0,4,High Failure
+12,54,80,-26,0,Healthy

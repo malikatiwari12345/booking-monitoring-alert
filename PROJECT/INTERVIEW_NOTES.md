@@ -176,3 +176,26 @@ The script compares today's booking count with yesterday's data. If the configur
 # Interview Summary
 
 This project demonstrates real-world Python scripting, automation, monitoring, Docker, Jenkins, logging, and DevOps best practices.
+
+
+
+
+2-Minute Interview Introduction
+
+Project Name: Booking Monitoring Alert System
+
+"Is project ko maine Python me develop kiya hai. Iska purpose booking dashboard ko automatically monitor karna hai.
+
+Application dashboard se booking data fetch karti hai using HTTP requests aur BeautifulSoup ki help se HTML parse karti hai.
+
+Uske baad current booking ko yesterday aur last week ke data se compare karti hai.
+
+Agar booking threshold se niche chali jaye ya failed bookings increase ho jaye, to system automatically HTML email alert send karta hai.
+
+Email ke saath CSV report, booking trend graph aur log file bhi attach hoti hai.
+
+Project me SQLite database use kiya gaya hai booking history maintain karne ke liye.
+
+Deployment aur automation ke liye maine Docker, Docker Compose aur Jenkins Pipeline use kiya hai.
+
+Configuration ke liye .env file use ki gayi hai aur logging ke liye Python logging module."
