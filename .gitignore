@@ -1,7 +1,38 @@
-venv/
+# Python
 __pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual Environment
+venv/
+.env
+
+# Logs
+*.log
 logs/
-data/
-reports/
-*.pyc
-booking.log
+
+# Output Files
+output.txt
+
+# Database
+database/
+*.db
+
+# Reports
+reports/*.csv
+reports/*.png
+
+# Data Files
+data/*.txt
+data/*.csv
+
+# Git
+.git
+
+# VS Code
+.vscode/
+
+# OS Files
+.DS_Store
+Thumbs.db
