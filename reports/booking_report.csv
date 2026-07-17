@@ -1,16 +1,13 @@
 Hour,Yesterday,Today,Difference,Failed,Status
-0,92,92,0,1,Healthy
-1,51,51,0,1,Healthy
-2,16,16,0,1,Healthy
-3,10,10,0,1,Healthy
-4,7,7,0,0,Healthy
-5,8,8,0,0,Healthy
-6,19,19,0,0,Healthy
-7,31,31,0,0,Healthy
-8,62,62,0,0,Healthy
-9,99,99,0,1,Healthy
-10,129,129,0,1,Healthy
-11,176,176,0,3,Healthy
-12,212,212,0,4,Healthy
-13,142,187,-45,0,Healthy
-14,N/A,69,N/A,0,Healthy
+0,123,123,0,0,Healthy
+1,52,52,0,1,High Failure
+2,18,18,0,1,High Failure
+3,13,13,0,0,Healthy
+4,12,12,0,0,Healthy
+5,15,15,0,0,Healthy
+6,21,21,0,0,Healthy
+7,50,50,0,0,Healthy
+8,77,77,0,0,Healthy
+9,102,102,0,1,High Failure
+10,138,138,0,1,High Failure
+11,196,221,-25,4,High Failure

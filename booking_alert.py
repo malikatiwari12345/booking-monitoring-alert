@@ -1,181 +1,440 @@
-import logging 
-import requests
+"""
+====================================================
+Booking Monitoring Alert - Main Application
+====================================================
+
+Author  : Malika Tiwari
+Project : Booking Monitoring Alert
+Version : 2.1
+====================================================
+"""
+
+"""
+====================================================
+Booking Monitoring Alert
+====================================================
+
+Author  : Malika Tiwari
+Version : 3.0
+====================================================
+"""
+
 import time
-import os
+import requests
 
 from bs4 import BeautifulSoup
 
-os.makedirs("logs", exist_ok=True)
+from config import (
+    URL,
+    RETRY_COUNT,
+    REQUEST_TIMEOUT,
+    BOOKING_DROP_THRESHOLD,
+    FAILED_THRESHOLD,
+    SERVER_NAME,
+    TENANT_ID
+)
 
-from config import *
 from utils import (
     send_email,
     save_today_data,
     load_yesterday_data,
     save_csv_report
 )
-today_data = {}
-yesterday_data = load_yesterday_data()
 
-logging.basicConfig(
-    filename="logs/booking.log",
-    level=logging.INFO,
-    format="%(asctime)s - %(levelname)s - %(message)s"
-)
-# ====================================
-# Dashboard URL
-# ====================================
-
-url = URL
-response = None
-
-for attempt in range(RETRY_COUNT):
-    try:
-        response = requests.get(
-    url,
-    timeout=REQUEST_TIMEOUT,
-    verify=False
+from logger import logger
+from report import generate_report
+from email_template import create_email_template
+from graph import generate_booking_graph
+from database import (
+    create_database,
+    save_booking_history
 )
 
-    except requests.exceptions.RequestException as e:
-        print(f"Attempt {attempt+1} Failed: {e}")
-        logging.error(f"Attempt {attempt+1} Failed: {e}")
 
-        if attempt < RETRY_COUNT - 1:
-            print("Retrying in 5 seconds...")
-            time.sleep(5)
-        else:
-            print(f"❌ All {RETRY_COUNT} attempts failed.")
-            exit()
 
-if response.status_code != 200:
-    print(f"❌ Website Down - Status Code: {response.status_code}")
-    logging.error(f"Website Down - Status Code: {response.status_code}")
-    exit()
+# =====================================================
+# Fetch Dashboard
+# =====================================================
 
-# ====================================
-# Parse HTML
-# ====================================
+def fetch_dashboard():
 
-soup = BeautifulSoup(response.text, "lxml")
+    for attempt in range(RETRY_COUNT):
 
-tables = soup.find_all("table")
+        try:
 
-if not tables:
-    print("❌ No table found.")
-    logging.error("No table found in HTML.")
-    exit()
+            logger.info(
+                f"Connecting Dashboard (Attempt {attempt+1})"
+            )
 
-table = soup.find_all("table")[0]
+            response = requests.get(
+                URL,
+                timeout=REQUEST_TIMEOUT,
+                verify=False
+            )
 
-rows = table.find_all("tr")
+            print("Status Code:", response.status_code)
+            print("Final URL:", response.url)
 
-today_data = {}
+            if response.status_code == 200:
 
-report_data = []
+                logger.info("Dashboard Connected")
 
-yesterday_data = load_yesterday_data()
+                return response.text
 
-print("=" * 70)
-print("Booking Monitoring")
+        except Exception as error:
 
-logging.info("Booking Monitoring Started")
-print("=" * 70)
+             print("=" * 60)
+             print("Dashboard Fetch Failed")
+             print("Actual Error :", error)
+             print("=" * 60)
 
-# ====================================
-# Read Data
-# ====================================
+             logger.error(error)
 
-for row in rows:
+             time.sleep(5)
 
-    cols = row.find_all(["td", "th"])
-    values = [col.get_text(strip=True) for col in cols]
+    return None
 
-    if not values:
-        continue
 
-    if values[0] == "HOUR":
-        continue
+# =====================================================
+# Parse Dashboard
+# =====================================================
 
-    if values[0] == "Total":
-        continue
+def parse_dashboard(html):
 
-    if not values[0].isdigit():
-        continue
+    soup = BeautifulSoup(
+        html,
+        "lxml"
+    )
 
-    try:
+    tables = soup.find_all("table")
+
+    if len(tables) == 0:
+
+        logger.error("No Table Found")
+
+        return None, None
+
+    booking_table = tables[1]
+
+    rows = booking_table.find_all("tr")
+
+    summary = {}
+
+    booking_data = {}
+
+    for row in rows:
+
+        cols = row.find_all(
+            ["td", "th"]
+        )
+
+        values = [
+            col.get_text(strip=True)
+            for col in cols
+        ]
+
+        if not values:
+            continue
+
+        if values[0] == "HOUR":
+            continue
+
+        if values[0] == "Total":
+
+            summary = {
+
+                "today_success": int(values[1]),
+
+                "today_failed": int(values[2]),
+
+                "yesterday_success": int(values[3]),
+
+                "last_week_success": int(values[4])
+
+            }
+
+            continue
+
+        if not values[0].isdigit():
+            continue
+
         hour = int(values[0])
-        success = int(values[1])
-        failed = int(float(values[2]))
-    except (ValueError, IndexError):
-        continue
 
-    if hour < 0 or hour > 23:
-        continue
+        if hour > 23:
+            continue
 
-    print("\n" + "-" * 35)
-    print("Hour    :", hour)
-    print("Success :", success)
-    print("Failed  :", failed)
+        # Skip incomplete rows
+        if (
+            len(values) < 3
+            or values[1] == ""
+            or values[2] == ""
+        ):
+            continue
 
-    today_data[hour] = success
+        booking_data[hour] = {
 
-# Compare with yesterday
+            "success": int(values[1]),
 
-    if hour in yesterday_data:
-        yesterday_success = yesterday_data[hour]
+            "failed": int(float(values[2]))
+
+        }
+
+    # ==========================================
+    # Print Parsed Data (Only Once)
+    # ==========================================
+
+    print("\n========== PARSED BOOKING DATA ==========")
+
+    for hour in sorted(booking_data.keys()):
+
+        print(
+            f"Hour {hour:02} -> "
+            f"Success={booking_data[hour]['success']} | "
+            f"Failed={booking_data[hour]['failed']}"
+        )
+
+    print("=========================================\n")
+
+    return summary, booking_data
+
+
+# =====================================================
+# Booking Monitoring
+# =====================================================
+
+def monitor_booking(summary, booking_data):
+
+    yesterday = load_yesterday_data()
+
+    report_status = "🟢 HEALTHY"
+
+    report_reason = (
+        "Today's booking is equal or better than yesterday."
+    )
+
+    alert_details = None
+
+    csv_rows = []
+
+    for hour in sorted(booking_data.keys()):
+
+        success = booking_data[hour]["success"]
+
+        failed = booking_data[hour]["failed"]
+
+        yesterday_success = yesterday.get(
+            hour,
+            success
+        )
+
         difference = yesterday_success - success
+
+        status = "Healthy"
+
+        if difference >= BOOKING_DROP_THRESHOLD:
+
+            status = "Booking Drop"
+
+            report_status = "🔴 ALERT"
+
+            report_reason = (
+                f"Booking dropped by "
+                f"{difference} bookings "
+                f"at Hour {hour}"
+            )
+
+            alert_details = {
+
+                "hour": hour,
+
+                "yesterday": yesterday_success,
+
+                "today": success,
+
+                "difference": difference,
+
+                "failed": failed
+
+            }
+
+        elif failed >= FAILED_THRESHOLD:
+
+            status = "High Failure"
+
+            report_status = "🔴 ALERT"
+
+            report_reason = (
+                f"Failed booking reached "
+                f"{failed} at Hour {hour}"
+            )
+
+            alert_details = {
+
+                "hour": hour,
+
+                "yesterday": yesterday_success,
+
+                "today": success,
+
+                "difference": difference,
+
+                "failed": failed
+
+            }
+
+        csv_rows.append([
+            hour,
+            yesterday_success,
+            success,
+            difference,
+            failed,
+            status
+        ])
+
+        print(
+            f"{hour:02} | "
+            f"Yesterday={yesterday_success} | "
+            f"Today={success} | "
+            f"Failed={failed} | "
+            f"{status}"
+        )
+
+    # =========================================
+    # Run Only Once (After Loop)
+    # =========================================
+
+    save_csv_report(csv_rows)
+
+    save_today_data(
+        {
+            hour: values["success"]
+            for hour, values in booking_data.items()
+        }
+    )
+
+    generate_booking_graph(booking_data)
+
+    logger.info("CSV Report Generated")
+
+    return (
+        report_status,
+        report_reason,
+        alert_details
+    )
+
+
+# =====================================================
+# Main
+# =====================================================
+
+def main():
+
+    create_database()
+
+    print("\n🚀 Booking Monitoring Started\n")
+
+    logger.info(
+        "Booking Monitoring Started"
+    )
+
+    html = fetch_dashboard()
+
+    if html is None:
+
+        print("❌ Dashboard Not Reachable")
+
+        logger.error(
+            "Dashboard Down"
+        )
+
+        return
+
+    summary, booking_data = parse_dashboard(html)
+    save_booking_history(booking_data)
+
+    if not summary:
+
+        print("❌ Summary Not Found")
+
+        return
+
+    if not booking_data:
+
+        print("❌ Booking Data Not Found")
+
+        return
+
+    (
+        report_status,
+        report_reason,
+        alert_details
+    ) = monitor_booking(
+        summary,
+        booking_data
+    )
+
+    # Terminal Report
+    generate_report(
+        summary,
+        report_status,
+        report_reason
+    )
+
+    # HTML Email
+    email_body = create_email_template(
+        summary,
+        report_status,
+        report_reason,
+        TENANT_ID,
+        SERVER_NAME,
+        alert_details
+    )
+
+    subject = (
+        f"{report_status} | "
+        f"Booking Monitoring Report | "
+        f"{TENANT_ID}"
+    )
+
+# Send only when alert occurs
+    if report_status == "🔴 ALERT":
+
+        send_email(
+            subject,
+            email_body
+        )
+
+        logger.info(
+            "Alert Email Sent"
+        )
+
+        print(
+            "\n📧 Alert Email Sent Successfully\n"
+        )
+
     else:
-        yesterday_success = "N/A"
-        difference = "N/A"
 
-    print("Yesterday :", yesterday_success)
-    print("Today     :", success)
-    print("Difference:", difference)
+        print(
+            "\n✅ System Healthy - No Email Sent\n"
+        )
 
-    status = "Alert" if failed >= FAILED_THRESHOLD else "Healthy"
+        logger.info(
+            "Healthy Report"
+        )
 
-    report_data.append([
-        hour,
-        yesterday_success,
-        success,
-        difference,
-        failed,
-        status
-    ])
+    print(
+        "✅ Monitoring Completed Successfully"
+    )
 
-if difference != "N/A" and difference >= BOOKING_DROP_THRESHOLD:
+    logger.info(
+        "Monitoring Completed"
+    )
 
-    print("📉 Booking Drop Detected")
 
-    subject = f"📉 Booking Drop Alert | Hour {hour}"
+# =====================================================
+# Run
+# =====================================================
 
-    body = f"""
-📉 Booking Drop Alert
-
-Server Name : {SERVER_NAME}
-
-Hour : {hour}
-
-Yesterday Success : {yesterday_success}
-
-Today Success : {success}
-
-Booking Dropped By : {difference}
-
-Threshold : {BOOKING_DROP_THRESHOLD}
-
-Please check Booking Dashboard.
-"""
-
-    try:
-        send_email(subject, body)
-        print("📧 Booking Drop Email Sent")
-
-    except Exception as e:
-        print("❌ Booking Drop Email Error:", e)
-
-save_today_data(today_data)
-save_csv_report(report_data)
-
-print("\nFinished Successfully")
+if __name__ == "__main__":
+ 
+    main()

@@ -1,80 +1,276 @@
-import smtplib
-from email.mime.text import MIMEText
-from config import *
+"""
+====================================================
+Booking Monitoring Alert - Utility Functions
+====================================================
+
+This module contains reusable utility functions for:
+
+- Sending HTML Email
+- Saving Today's Booking Data
+- Loading Previous Booking Data
+- Generating CSV Reports
+
+Author : Malika Tiwari
+Project : Booking Monitoring Alert
+Version : 4.0
+====================================================
+"""
 
 import os
 import csv
+import smtplib
 
-DATA_FILE = "data/last_success.txt"
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
 
+from config import (
+    SMTP_SERVER,
+    SMTP_PORT,
+    EMAIL_USER,
+    EMAIL_PASSWORD,
+    EMAIL_TO
+)
+
+# ============================================
+# Create Required Folders
+# ============================================
+
+os.makedirs("data", exist_ok=True)
+os.makedirs("reports", exist_ok=True)
+
+DATA_FILE = "data/last_success.csv"
+
+# ============================================
+# Send Email
+# ============================================
 
 def send_email(subject, body):
 
-    msg = MIMEText(body)
+    server = None
 
-    msg["Subject"] = subject
-    msg["From"] = EMAIL_USER
-    msg["To"] = EMAIL_TO
+    try:
 
-    server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
-    server.starttls()
+        msg = MIMEMultipart()
 
-    server.login(EMAIL_USER, EMAIL_PASSWORD)
+        msg["Subject"] = subject
+        msg["From"] = EMAIL_USER
+        msg["To"] = EMAIL_TO
 
-    server.sendmail(
-        EMAIL_USER,
-        EMAIL_TO,
-        msg.as_string()
-    )
+        # ----------------------------------------
+        # HTML Email
+        # ----------------------------------------
 
-    server.quit()
+        msg.attach(
+            MIMEText(body, "html")
+        )
 
+        # ----------------------------------------
+        # CSV Attachment
+        # ----------------------------------------
 
-def save_today_data(data):
+        report_file = "reports/booking_report.csv"
 
-    os.makedirs("data", exist_ok=True)
+        if os.path.exists(report_file):
 
-    with open(DATA_FILE, "w") as file:
+            with open(report_file, "rb") as attachment:
 
-        for hour, success in data.items():
+                part = MIMEBase(
+                    "application",
+                    "octet-stream"
+                )
 
-            file.write(f"{hour},{success}\n")
+                part.set_payload(
+                    attachment.read()
+                )
 
+                encoders.encode_base64(part)
 
-def load_yesterday_data():
+                part.add_header(
+                    "Content-Disposition",
+                    f'attachment; filename="{os.path.basename(report_file)}"'
+                )
 
-    if not os.path.exists(DATA_FILE):
+                msg.attach(part)
 
-        return {}
+        # ----------------------------------------
+        # Booking Trend Graph
+        # ----------------------------------------
 
-    yesterday = {}
+        graph_file = "reports/booking_trend.png"
 
-    with open(DATA_FILE, "r") as file:
+        if os.path.exists(graph_file):
 
-        for line in file:
+            with open(graph_file, "rb") as attachment:
 
-            hour, success = line.strip().split(",")
+                part = MIMEBase(
+                    "application",
+                    "octet-stream"
+                )
 
-            yesterday[int(hour)] = int(success)
+                part.set_payload(
+                    attachment.read()
+                )
 
-    return yesterday
+                encoders.encode_base64(part)
 
+                part.add_header(
+                    "Content-Disposition",
+                    f'attachment; filename="{os.path.basename(graph_file)}"'
+                )
 
-def save_csv_report(data):
+                msg.attach(part)
 
-    os.makedirs("reports", exist_ok=True)
+        # ----------------------------------------
+        # Log File
+        # ----------------------------------------
 
-    with open("reports/booking_report.csv", "w", newline="") as file:
+        log_file = "booking.log"
+
+        if os.path.exists(log_file):
+
+            with open(log_file, "rb") as attachment:
+
+                part = MIMEBase(
+                    "application",
+                    "octet-stream"
+                )
+
+                part.set_payload(
+                    attachment.read()
+                )
+
+                encoders.encode_base64(part)
+
+                part.add_header(
+                    "Content-Disposition",
+                    f'attachment; filename="{os.path.basename(log_file)}"'
+                )
+
+                msg.attach(part)
+
+        # ----------------------------------------
+        # SMTP Connection
+        # ----------------------------------------
+
+        server = smtplib.SMTP(
+            SMTP_SERVER,
+            SMTP_PORT
+        )
+
+        server.starttls()
+
+        server.login(
+            EMAIL_USER,
+            EMAIL_PASSWORD
+        )
+
+        server.sendmail(
+            EMAIL_USER,
+            EMAIL_TO,
+            msg.as_string()
+        )
+
+        print("✅ Email Sent Successfully")
+
+    except Exception as error:
+
+        print(f"❌ Email Error : {error}")
+
+    finally:
+
+        if server:
+
+            server.quit()
+
+            # ============================================
+# Save Today's Success
+# ============================================
+
+def save_today_data(today_data):
+
+    with open(DATA_FILE, "w", newline="") as file:
 
         writer = csv.writer(file)
 
-        writer.writerow([
-            "Hour",
-            "Yesterday",
-            "Today",
-            "Difference",
-            "Failed",
-            "Status"
-        ])
+        writer.writerow(
+            [
+                "Hour",
+                "Success"
+            ]
+        )
 
-        writer.writerows(data)
+        for hour in sorted(today_data.keys()):
+
+            writer.writerow(
+                [
+                    hour,
+                    today_data[hour]
+                ]
+            )
+
+# ============================================
+# Load Yesterday Success
+# ============================================
+
+def load_yesterday_data():
+
+    yesterday = {}
+
+    if not os.path.exists(DATA_FILE):
+
+        return yesterday
+
+    with open(DATA_FILE, "r") as file:
+
+        reader = csv.reader(file)
+
+        next(reader, None)
+
+        for row in reader:
+
+            try:
+
+                hour = int(row[0])
+
+                success = int(row[1])
+
+                yesterday[hour] = success
+
+            except Exception:
+
+                pass
+
+    return yesterday
+
+# ============================================
+# Save CSV Report
+# ============================================
+
+def save_csv_report(report):
+
+    report_file = "reports/booking_report.csv"
+
+    with open(
+        report_file,
+        "w",
+        newline=""
+    ) as file:
+
+        writer = csv.writer(file)
+
+        writer.writerow(
+            [
+                "Hour",
+                "Yesterday",
+                "Today",
+                "Difference",
+                "Failed",
+                "Status"
+            ]
+        )
+
+        writer.writerows(report)
+
+    print("✅ CSV Report Generated Successfully")
