@@ -251,7 +251,7 @@ def save_today_data(today_data):
 # Load Previous Booking Data
 # ============================================
 
-def load_previous_data():
+def load_yesterday_data():
 
     previous_data = {}
 
@@ -284,7 +284,7 @@ def load_previous_data():
 # Generate CSV Report
 # ============================================
 
-def generate_csv_report(today_data):
+def save_csv_report(today_data):
 
     report_file = "reports/booking_report.csv"
 
