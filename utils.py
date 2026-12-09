@@ -284,7 +284,8 @@ def load_yesterday_data():
 # Generate CSV Report
 # ============================================
 
-def save_csv_report(today_data):
+
+def save_csv_report(csv_rows):
 
     report_file = "reports/booking_report.csv"
 
@@ -297,18 +298,15 @@ def save_csv_report(today_data):
             writer.writerow(
                 [
                     "Hour",
-                    "Success"
+                    "Yesterday Success",
+                    "Today Success",
+                    "Difference",
+                    "Failed",
+                    "Status"
                 ]
             )
 
-            for hour, success in today_data.items():
-
-                writer.writerow(
-                    [
-                        hour,
-                        success
-                    ]
-                )
+            writer.writerows(csv_rows)
 
         print("✅ CSV Report Generated Successfully")
 
