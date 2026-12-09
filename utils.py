@@ -12,7 +12,7 @@ This module contains reusable utility functions for:
 
 Author : Malika Tiwari
 Project : Booking Monitoring Alert
-Version : 4.0
+Version : 4.1
 ====================================================
 """
 
@@ -49,6 +49,7 @@ DATA_FILE = "data/last_success.csv"
 def send_email(subject, body):
 
     server = None
+    stage = "Email preparation"
 
     try:
 
@@ -154,17 +155,38 @@ def send_email(subject, body):
         # SMTP Connection
         # ----------------------------------------
 
+        stage = "SMTP connection"
+
         server = smtplib.SMTP(
             SMTP_SERVER,
-            SMTP_PORT
+            SMTP_PORT,
+            timeout=30
         )
 
+        # ----------------------------------------
+        # STARTTLS
+        # ----------------------------------------
+
+        stage = "STARTTLS"
+
         server.starttls()
+
+        # ----------------------------------------
+        # SMTP Authentication
+        # ----------------------------------------
+
+        stage = "SMTP authentication"
 
         server.login(
             EMAIL_USER,
             EMAIL_PASSWORD
         )
+
+        # ----------------------------------------
+        # Send Email
+        # ----------------------------------------
+
+        stage = "Sending email"
 
         server.sendmail(
             EMAIL_USER,
@@ -176,15 +198,29 @@ def send_email(subject, body):
 
     except Exception as error:
 
-        print(f"❌ Email Error : {error}")
+        print(
+            f"❌ Email Error during {stage}: "
+            f"{type(error).__name__}: {error}"
+        )
 
     finally:
 
-        if server:
+        if server is not None:
 
-            server.quit()
+            try:
 
-            # ============================================
+                server.quit()
+
+            except (smtplib.SMTPException, OSError):
+
+                try:
+                    server.close()
+
+                except Exception:
+                    pass
+
+
+# ============================================
 # Save Today's Success
 # ============================================
 
@@ -201,76 +237,81 @@ def save_today_data(today_data):
             ]
         )
 
-        for hour in sorted(today_data.keys()):
+        for hour, success in today_data.items():
 
             writer.writerow(
                 [
                     hour,
-                    today_data[hour]
+                    success
                 ]
             )
 
+
 # ============================================
-# Load Yesterday Success
+# Load Previous Booking Data
 # ============================================
 
-def load_yesterday_data():
+def load_previous_data():
 
-    yesterday = {}
+    previous_data = {}
 
     if not os.path.exists(DATA_FILE):
+        return previous_data
 
-        return yesterday
+    try:
 
-    with open(DATA_FILE, "r") as file:
+        with open(DATA_FILE, "r", newline="") as file:
 
-        reader = csv.reader(file)
+            reader = csv.DictReader(file)
 
-        next(reader, None)
+            for row in reader:
 
-        for row in reader:
+                hour = row.get("Hour")
+                success = row.get("Success")
 
-            try:
+                if hour is not None and success is not None:
 
-                hour = int(row[0])
+                    previous_data[hour] = int(success)
 
-                success = int(row[1])
+    except (OSError, ValueError, csv.Error) as error:
 
-                yesterday[hour] = success
+        print(f"❌ Previous Data Error: {error}")
 
-            except Exception:
+    return previous_data
 
-                pass
-
-    return yesterday
 
 # ============================================
-# Save CSV Report
+# Generate CSV Report
 # ============================================
 
-def save_csv_report(report):
+def generate_csv_report(today_data):
 
     report_file = "reports/booking_report.csv"
 
-    with open(
-        report_file,
-        "w",
-        newline=""
-    ) as file:
+    try:
 
-        writer = csv.writer(file)
+        with open(report_file, "w", newline="") as file:
 
-        writer.writerow(
-            [
-                "Hour",
-                "Yesterday",
-                "Today",
-                "Difference",
-                "Failed",
-                "Status"
-            ]
-        )
+            writer = csv.writer(file)
 
-        writer.writerows(report)
+            writer.writerow(
+                [
+                    "Hour",
+                    "Success"
+                ]
+            )
 
-    print("✅ CSV Report Generated Successfully")
+            for hour, success in today_data.items():
+
+                writer.writerow(
+                    [
+                        hour,
+                        success
+                    ]
+                )
+
+        print("✅ CSV Report Generated Successfully")
+
+    except OSError as error:
+
+        print(f"❌ CSV Report Error: {error}")
