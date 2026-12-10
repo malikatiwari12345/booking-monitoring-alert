@@ -116,10 +116,6 @@ def parse_dashboard(html):
 
     booking_table = tables[1]
 
-    print("\n========== DASHBOARD RAW TABLE ==========")
-    print(booking_table.get_text(" | ", strip=True))
-    print("=========================================")
-
     rows = booking_table.find_all("tr")
 
     summary = {}
