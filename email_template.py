@@ -194,7 +194,24 @@ margin-bottom:20px;
 <p>Dashboard Reachable</p>
 
 </div>
+<h2>📌 Today's Booking</h2>
 
+<table width="100%" border="1" cellpadding="10"
+       cellspacing="0" style="border-collapse:collapse;text-align:center;">
+
+<tr bgcolor="#eeeeee">
+    <th>Successful Bookings</th>
+    <th>Failed Bookings</th>
+</tr>
+
+<tr>
+    <td>{today_success}</td>
+    <td>{today_failed}</td>
+</tr>
+
+</table>
+
+<hr>
 <h2>📊 Booking Comparison</h2>
 
 <table
